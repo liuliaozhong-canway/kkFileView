@@ -72,6 +72,8 @@ public class ConfigConstants {
     private static int pdfTimeout200;
     private static int pdfThread;
 
+    private static boolean authCheckTokenEnabled;
+
     public static final String DEFAULT_CACHE_ENABLED = "true";
     public static final String DEFAULT_TXT_TYPE = "txt,html,htm,asp,jsp,xml,json,properties,md,gitignore,log,java,py,c,cpp,sql,sh,bat,m,bas,prg,cmd,xbrl";
     public static final String DEFAULT_MEDIA_TYPE = "mp3,wav,mp4,flv";
@@ -474,6 +476,19 @@ public class ConfigConstants {
 
     public static void setSizeValue(String size) {
         ConfigConstants.size = size;
+    }
+
+    @Value("${auth.checktoken.enable:false}")
+    public void setAuthCheckTokenEnabled(boolean authCheckTokenEnabled) {
+        setAuthCheckTokenEnabledValue(authCheckTokenEnabled);
+    }
+
+    public static void setAuthCheckTokenEnabledValue(boolean authCheckTokenEnabled) {
+        ConfigConstants.authCheckTokenEnabled = authCheckTokenEnabled;
+    }
+
+    public static boolean getAuthCheckTokenEnabled() {
+        return authCheckTokenEnabled;
     }
 
     public static String getPassword() {
