@@ -28,6 +28,11 @@ public class OfficeToPdfService {
 
 
     public static void converterFile(File inputFile, String outputFilePath_end, FileAttribute fileAttribute) throws OfficeException {
+//        if (fileAttribute.getSuffix().equalsIgnoreCase("xls")) {
+//            converterXLSFile(inputFile, outputFilePath_end, fileAttribute);
+//            return ;
+//        }
+
         File outputFile = new File(outputFilePath_end);
         // 假如目标路径不存在,则新建该路径
         if (!outputFile.getParentFile().exists() && !outputFile.getParentFile().mkdirs()) {
@@ -65,9 +70,16 @@ public class OfficeToPdfService {
         } else {
             builder = LocalConverter.builder().storeProperties(customProperties);
         }
+
         builder.build().convert(inputFile).to(outputFile).execute();
+        logger.info("文件转换成功，源文件:{}，目标文件:{}", inputFile.getAbsoluteFile(), outputFilePath_end);
     }
 
+    public static void converterXLSFile(File inputFile, String outputFilePath_end, FileAttribute fileAttribute) throws OfficeException {
+        File outputFile = new File(outputFilePath_end);
+        LocalConverter.builder().build().convert(inputFile).to(outputFile).execute();
+        logger.info("文件转换成功，源文件:{}，目标文件:{}", inputFile.getAbsoluteFile(), outputFilePath_end);
+    }
 
     public void office2pdf(String inputFilePath, String outputFilePath, FileAttribute fileAttribute) throws OfficeException {
         if (null != inputFilePath) {

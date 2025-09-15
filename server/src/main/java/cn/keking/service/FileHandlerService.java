@@ -498,7 +498,7 @@ public class FileHandlerService implements InitializingBean {
             logger.error("获取文件名后缀错误：", e);
             //  e.printStackTrace();
         }
-        String cacheFileName = this.getCacheFileName(type, originFileName, cacheFilePrefixName, isHtmlView, isCompressFile);
+        String cacheFileName = this.getCacheFileName(type, originFileName, cacheFilePrefixName, isHtmlView, isCompressFile, suffix);
         outFilePath = fileDir + cacheFileName;
         originFilePath = fileDir + originFileName;
         String cacheListName = cacheFilePrefixName + "ListName";  //文件列表缓存文件名
@@ -551,10 +551,23 @@ public class FileHandlerService implements InitializingBean {
      *
      * @return 文件名
      */
-    private String getCacheFileName(FileType type, String originFileName, String cacheFilePrefixName, boolean isHtmlView, boolean isCompressFile) {
+    private String getCacheFileName(FileType type,
+                                    String originFileName,
+                                    String cacheFilePrefixName,
+                                    boolean isHtmlView,
+                                    boolean isCompressFile,
+                                    String suffix) {
         String cacheFileName;
         if (type.equals(FileType.OFFICE)) {
-            cacheFileName = cacheFilePrefixName + (isHtmlView ? "html" : "pdf"); //生成文件添加类型后缀 防止同名文件
+            if (isHtmlView) {
+                if (suffix.equalsIgnoreCase("xls")) {
+                    cacheFileName = cacheFilePrefixName + "xlsx";
+                } else {
+                    cacheFileName = cacheFilePrefixName + (isHtmlView ? "html" : "pdf"); //生成文件添加类型后缀 防止同名文件
+                }
+            } else {
+                cacheFileName = cacheFilePrefixName + "pdf";
+            }
         } else if (type.equals(FileType.PDF)) {
             cacheFileName = originFileName;
         } else if (type.equals(FileType.MEDIACONVERT)) {
