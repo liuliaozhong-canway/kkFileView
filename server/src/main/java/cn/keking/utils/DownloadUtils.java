@@ -9,6 +9,8 @@ import org.apache.commons.io.FileUtils;
 import org.apache.http.client.HttpClient;
 import org.apache.http.impl.client.DefaultRedirectStrategy;
 import org.apache.http.impl.client.HttpClientBuilder;
+import org.apache.http.impl.client.HttpClients;
+import org.apache.http.ssl.SSLContexts;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
@@ -18,10 +20,14 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.RequestCallback;
 import org.springframework.web.client.RestTemplate;
 
+import javax.net.ssl.SSLContext;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.URL;
+import java.security.KeyManagementException;
+import java.security.KeyStoreException;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.UUID;
@@ -93,7 +99,15 @@ public class DownloadUtils {
                     factory.setConnectionRequestTimeout(2000);  //设置超时时间
                     factory.setConnectTimeout(10000);
                     factory.setReadTimeout(72000);
-                    HttpClient httpClient = HttpClientBuilder.create().setRedirectStrategy(new DefaultRedirectStrategy()).build();
+                    // 忽略ssl
+                    SSLContext sslContext = SSLContexts.custom()
+                            .loadTrustMaterial((chain, authType) -> true)
+                            .build();
+                    HttpClient httpClient = HttpClientBuilder
+                            .create()
+                            .setSSLContext(sslContext)
+                            .setRedirectStrategy(new DefaultRedirectStrategy())
+                            .build();
                     factory.setHttpClient(httpClient);  //加入重定向方法
                     restTemplate.setRequestFactory(factory);
                     RequestCallback requestCallback = request -> {
@@ -138,6 +152,12 @@ public class DownloadUtils {
                 response.setMsg(e.getMessage());
             }
             return response;
+        } catch (KeyManagementException e) {
+            throw new RuntimeException(e);
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException(e);
+        } catch (KeyStoreException e) {
+            throw new RuntimeException(e);
         }
     }
 

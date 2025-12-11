@@ -25,6 +25,8 @@ public class FileAttribute {
     private String originFilePath;
     private String cacheListName;
     private boolean isHtmlView = false;
+    // 是否下载原始文件到本地
+    private boolean forceDownloadFile = false;
 
     /**
      * 代理请求到文件服务器的认证请求头，格式如下：
@@ -181,5 +183,12 @@ public class FileAttribute {
 
     public void setKkProxyAuthorization(String kkProxyAuthorization) {
         this.kkProxyAuthorization = kkProxyAuthorization;
+    }
+
+    public boolean isForceDownloadFile() {
+        return forceDownloadFile;
+    }
+    public void setForceDownloadFile(boolean forceDownloadFile) {
+        this.forceDownloadFile = forceDownloadFile;
     }
 }

@@ -31,8 +31,10 @@ public class CommonPreviewImpl implements FilePreview {
 
     @Override
     public String filePreviewHandle(String url, Model model, FileAttribute fileAttribute) {
-        // 不是http开头，浏览器不能直接访问，需下载到本地
-        if (url != null && !url.toLowerCase().startsWith("http")) {
+        // 1.不是http开头，浏览器不能直接访问，需下载到本地
+        // 2.开启强制下载原始文件到本地
+        if (url != null
+                && (fileAttribute.isForceDownloadFile() || !url.toLowerCase().startsWith("http"))) {
             ReturnResponse<String> response = DownloadUtils.downLoad(fileAttribute, null);
             if (response.isFailure()) {
                 return otherFilePreview.notSupportedFile(model, fileAttribute, response.getMsg());

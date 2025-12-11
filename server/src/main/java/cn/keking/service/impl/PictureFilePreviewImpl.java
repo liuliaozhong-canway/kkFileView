@@ -1,5 +1,6 @@
 package cn.keking.service.impl;
 
+import cn.keking.config.ConfigConstants;
 import cn.keking.model.FileAttribute;
 import cn.keking.service.FileHandlerService;
 import cn.keking.utils.KkFileUtils;
@@ -33,10 +34,13 @@ public class PictureFilePreviewImpl extends CommonPreviewImpl {
         List<String> zipImgUrls = fileHandlerService.getImgCache(compressFileKey);
         if (!CollectionUtils.isEmpty(zipImgUrls)) {
             imgUrls.addAll(zipImgUrls);
+            super.filePreviewHandle(url, model, fileAttribute);
+            model.addAttribute("imgUrls", imgUrls);
+        } else {
+            fileAttribute.setForceDownloadFile(ConfigConstants.isImagePreviewDownloadEnabled());
+            super.filePreviewHandle(url, model, fileAttribute);
+            model.addAttribute("imgUrls", model.getAttribute("currentUrl"));
         }
-        // 不是http开头，浏览器不能直接访问，需下载到本地
-        super.filePreviewHandle(url, model, fileAttribute);
-        model.addAttribute("imgUrls", imgUrls);
         return PICTURE_FILE_PREVIEW_PAGE;
     }
 }

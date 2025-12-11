@@ -118,6 +118,21 @@ public class ConfigConstants {
     public static final String DEFAULT_PDF_TIMEOUT200 = "300";
     public static final String DEFAULT_PDF_THREAD = "5";
 
+    public static Boolean imagePreviewDownloadEnabled;
+
+    public static Boolean isImagePreviewDownloadEnabled() {
+        return imagePreviewDownloadEnabled;
+    }
+
+    @Value("${image.preview.download.enabled:false}")
+    public void setImagePreviewDownloadEnabled(String imagePreviewDownloadEnabled) {
+        setImagePreviewDownloadEnabledValueValue(Boolean.parseBoolean(imagePreviewDownloadEnabled));
+    }
+
+    public static void setImagePreviewDownloadEnabledValueValue(Boolean imagePreviewDownloadEnabled) {
+        ConfigConstants.imagePreviewDownloadEnabled = imagePreviewDownloadEnabled;
+    }
+
     public static Boolean isCacheEnabled() {
         return cacheEnabled;
     }
