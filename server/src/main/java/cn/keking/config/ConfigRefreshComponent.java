@@ -82,6 +82,7 @@ public class ConfigRefreshComponent {
                 int pdfTimeout80;
                 int pdfTimeout200;
                 int pdfThread;
+                boolean previewLoadingEnabled;
                 while (true) {
                     FileReader fileReader = new FileReader(configFilePath);
                     BufferedReader bufferedReader = new BufferedReader(fileReader);
@@ -134,9 +135,11 @@ public class ConfigRefreshComponent {
                     pdfTimeout80 = Integer.parseInt(properties.getProperty("pdf.timeout80", ConfigConstants.DEFAULT_PDF_TIMEOUT80));
                     pdfTimeout200 = Integer.parseInt(properties.getProperty("pdf.timeout200", ConfigConstants.DEFAULT_PDF_TIMEOUT200));
                     pdfThread = Integer.parseInt(properties.getProperty("pdf.thread", ConfigConstants.DEFAULT_PDF_THREAD));
+                    previewLoadingEnabled = Boolean.parseBoolean(properties.getProperty("preview.loading.enabled", ConfigConstants.DEFAULT_PREVIEW_LOADING_ENABLED));
                     prohibitArray = prohibit.split(",");
 
                     ConfigConstants.setCacheEnabledValueValue(cacheEnabled);
+                    ConfigConstants.setPreviewLoadingEnabledValue(previewLoadingEnabled);
                     ConfigConstants.setSimTextValue(textArray);
                     ConfigConstants.setMediaValue(mediaArray);
                     ConfigConstants.setOfficePreviewTypeValue(officePreviewType);

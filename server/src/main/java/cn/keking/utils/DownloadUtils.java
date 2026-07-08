@@ -81,7 +81,7 @@ public class DownloadUtils {
             return response;
         }
         if (fileAttribute.isCompressFile()) { //压缩包文件 直接赋予路径 不予下载
-            response.setContent(fileDir + fileName);
+            response.setContent(fileAttribute.getOriginFilePath());
             response.setMsg(fileName);
             return response;
         }

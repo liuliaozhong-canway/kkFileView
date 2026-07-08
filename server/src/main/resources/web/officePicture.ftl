@@ -48,7 +48,7 @@
     };
     window.onscroll = throttle(checkImgs);
     function changePreviewType(previewType) {
-        var url = window.location.href;
+        var url = removePreviewDirectParam(window.location.href);
         if (url.indexOf("officePreviewType=image") !== -1) {
             url = url.replace("officePreviewType=image", "officePreviewType="+previewType);
         } else {

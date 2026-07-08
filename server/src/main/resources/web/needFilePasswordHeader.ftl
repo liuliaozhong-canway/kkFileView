@@ -29,7 +29,7 @@
                 locale: 'locale_zh_CN',
                 callback: function (filePassword) {
                     if (filePassword != null) {
-                        const locationHref = window.location.href;
+                        const locationHref = typeof removePreviewDirectParam === 'function' ? removePreviewDirectParam(window.location.href) : window.location.href;
                         const isInclude = locationHref.includes("filePassword=");
                         let redirectUrl = null;
                         if (isInclude) {

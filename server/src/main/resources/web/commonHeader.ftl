@@ -27,6 +27,21 @@
             });
         }
     }
+
+    function removePreviewDirectParam(url) {
+        try {
+            var parsedUrl = new URL(url, window.location.href);
+            parsedUrl.searchParams.delete('kkPreviewDirect');
+            return parsedUrl.href;
+        } catch (e) {
+            return url.replace(/([?&])kkPreviewDirect=true(&?)/, function (match, prefix, suffix) {
+                if (prefix === '?' && suffix) {
+                    return '?';
+                }
+                return prefix === '?' ? '' : prefix;
+            });
+        }
+    }
 </script>
 
 <style>

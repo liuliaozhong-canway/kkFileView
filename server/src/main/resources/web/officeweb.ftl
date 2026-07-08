@@ -68,8 +68,23 @@
 
 <script src="xlsx/luckyexcel.umd.js"></script>
 <script>
+    function removePreviewDirectParam(url) {
+        try {
+            var parsedUrl = new URL(url, window.location.href);
+            parsedUrl.searchParams.delete('kkPreviewDirect');
+            return parsedUrl.href;
+        } catch (e) {
+            return url.replace(/([?&])kkPreviewDirect=true(&?)/, function (match, prefix, suffix) {
+                if (prefix === '?' && suffix) {
+                    return '?';
+                }
+                return prefix === '?' ? '' : prefix;
+            });
+        }
+    }
+
     function tiaozhuan(){
-        var test = window.location.href;
+        var test = removePreviewDirectParam(window.location.href);
         test = test.replace(new RegExp("&officePreviewType=xlsx",("gm")),"");
         test = test+'&officePreviewType=html';
         window.location.href=test;
