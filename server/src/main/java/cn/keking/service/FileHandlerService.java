@@ -501,6 +501,13 @@ public class FileHandlerService implements InitializingBean {
         String cacheFileName = this.getCacheFileName(type, originFileName, cacheFilePrefixName, isHtmlView, isCompressFile, suffix);
         outFilePath = fileDir + cacheFileName;
         originFilePath = fileDir + originFileName;
+        if (isCompressFile && StringUtils.hasText(compressFilePath)) {
+            try {
+                originFilePath = fileDir + URLDecoder.decode(compressFilePath, uriEncoding);
+            } catch (UnsupportedEncodingException e) {
+                logger.error("解析压缩包内文件路径异常，compressFilePath：{}", compressFilePath, e);
+            }
+        }
         String cacheListName = cacheFilePrefixName + "ListName";  //文件列表缓存文件名
         attribute.setType(type);
         attribute.setName(originFileName);

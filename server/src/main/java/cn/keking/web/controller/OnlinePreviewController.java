@@ -1,6 +1,7 @@
 package cn.keking.web.controller;
 
 import cn.keking.model.FileAttribute;
+import cn.keking.config.ConfigConstants;
 import cn.keking.service.FileHandlerService;
 import cn.keking.service.FilePreview;
 import cn.keking.service.FilePreviewFactory;
@@ -8,6 +9,7 @@ import cn.keking.service.cache.CacheService;
 import cn.keking.service.impl.OtherFilePreviewImpl;
 import cn.keking.utils.KkFileUtils;
 import cn.keking.utils.WebUtils;
+import cn.keking.web.filter.BaseUrlFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import fr.opensagres.xdocreport.core.io.IOUtils;
 import org.apache.commons.codec.binary.Base64;
@@ -46,6 +48,8 @@ import static cn.keking.service.FilePreview.PICTURE_FILE_PREVIEW_PAGE;
 public class OnlinePreviewController {
 
     public static final String BASE64_DECODE_ERROR_MSG = "Base64解码失败，请检查你的 %s 是否采用 Base64 + urlEncode 双重编码了！";
+    private static final String PREVIEW_DIRECT_PARAM = "kkPreviewDirect";
+    private static final String PREVIEW_LOADING_PAGE = "previewLoading";
     private final Logger logger = LoggerFactory.getLogger(OnlinePreviewController.class);
 
     private final FilePreviewFactory previewFactory;
@@ -65,6 +69,12 @@ public class OnlinePreviewController {
 
     @GetMapping( "/onlinePreview")
     public String onlinePreview(String url, Model model, HttpServletRequest req) {
+        if (Boolean.TRUE.equals(ConfigConstants.isPreviewLoadingEnabled()) && !isPreviewDirect(req)) {
+            model.addAttribute("previewFrameUrl", buildPreviewFrameUrl(req));
+            model.addAttribute("previewTitle", buildPreviewTitle(url, req));
+            logger.info("Return preview loading shell, hasUrlParam: {}", StringUtils.hasText(url));
+            return PREVIEW_LOADING_PAGE;
+        }
 
         String fileUrl;
         try {
@@ -82,6 +92,60 @@ public class OnlinePreviewController {
             return otherFilePreview.notSupportedFile(model, "非法路径,不允许访问");
         }
         return filePreview.filePreviewHandle(fileUrl, model, fileAttribute);  //统一在这里处理 url
+    }
+
+    private boolean isPreviewDirect(HttpServletRequest req) {
+        return "true".equalsIgnoreCase(req.getParameter(PREVIEW_DIRECT_PARAM));
+    }
+
+    private String buildPreviewFrameUrl(HttpServletRequest req) {
+        String baseUrl = BaseUrlFilter.getBaseUrl();
+        if (!StringUtils.hasText(baseUrl)) {
+            baseUrl = req.getContextPath() + "/";
+        }
+        if (!baseUrl.endsWith("/")) {
+            baseUrl = baseUrl + "/";
+        }
+        return baseUrl + "onlinePreview?" + buildPreviewDirectQuery(req.getQueryString());
+    }
+
+    private String buildPreviewTitle(String url, HttpServletRequest req) {
+        try {
+            String fileUrl = WebUtils.decodeUrl(url);
+            FileAttribute fileAttribute = fileHandlerService.getFileAttribute(fileUrl, req);
+            if (fileAttribute != null && StringUtils.hasText(fileAttribute.getName())) {
+                return fileAttribute.getName();
+            }
+        } catch (Exception e) {
+            logger.debug("Build preview loading title failed.", e);
+        }
+        return "文件预览中";
+    }
+
+    private String buildPreviewDirectQuery(String queryString) {
+        StringBuilder query = new StringBuilder();
+        if (StringUtils.hasText(queryString)) {
+            String[] params = queryString.split("&");
+            for (String param : params) {
+                String paramName = param;
+                int equalsIndex = param.indexOf('=');
+                if (equalsIndex >= 0) {
+                    paramName = param.substring(0, equalsIndex);
+                }
+                if (PREVIEW_DIRECT_PARAM.equals(paramName)) {
+                    continue;
+                }
+                if (query.length() > 0) {
+                    query.append('&');
+                }
+                query.append(param);
+            }
+        }
+        if (query.length() > 0) {
+            query.append('&');
+        }
+        query.append(PREVIEW_DIRECT_PARAM).append("=true");
+        return query.toString();
     }
 
     @GetMapping( "/picturesPreview")

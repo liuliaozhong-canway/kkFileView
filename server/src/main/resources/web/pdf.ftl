@@ -37,7 +37,7 @@
     }
 
     function goForImage() {
-        var url = window.location.href
+        var url = removePreviewDirectParam(window.location.href)
         
         if (url.indexOf("tifPreviewType=pdf") != -1) {
             url = url.replace("tifPreviewType=pdf", "tifPreviewType=jpg");

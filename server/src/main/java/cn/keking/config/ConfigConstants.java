@@ -71,6 +71,7 @@ public class ConfigConstants {
     private static int pdfTimeout80;
     private static int pdfTimeout200;
     private static int pdfThread;
+    private static Boolean previewLoadingEnabled;
 
     public static final String DEFAULT_CACHE_ENABLED = "true";
     public static final String DEFAULT_TXT_TYPE = "txt,html,htm,asp,jsp,xml,json,properties,md,gitignore,log,java,py,c,cpp,sql,sh,bat,m,bas,prg,cmd,xbrl";
@@ -115,9 +116,23 @@ public class ConfigConstants {
     public static final String DEFAULT_PDF_TIMEOUT80 = "180";
     public static final String DEFAULT_PDF_TIMEOUT200 = "300";
     public static final String DEFAULT_PDF_THREAD = "5";
+    public static final String DEFAULT_PREVIEW_LOADING_ENABLED = "true";
 
     public static Boolean isCacheEnabled() {
         return cacheEnabled;
+    }
+
+    public static Boolean isPreviewLoadingEnabled() {
+        return previewLoadingEnabled;
+    }
+
+    @Value("${preview.loading.enabled:true}")
+    public void setPreviewLoadingEnabled(String previewLoadingEnabled) {
+        setPreviewLoadingEnabledValue(Boolean.parseBoolean(previewLoadingEnabled));
+    }
+
+    public static void setPreviewLoadingEnabledValue(Boolean previewLoadingEnabled) {
+        ConfigConstants.previewLoadingEnabled = previewLoadingEnabled;
     }
 
     @Value("${cache.enabled:true}")

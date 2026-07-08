@@ -59,13 +59,26 @@ function getQueryParam(url, param) {
 }
 var currentUrl = window.location.href;
 var keyword = getQueryParam(currentUrl, 'watermarkTxt');
+
+    function redirectPreview(previewUrl) {
+        try {
+            if (window.parent && window.parent !== window && window.parent.location.origin === window.location.origin) {
+                window.parent.location.href = previewUrl;
+                return;
+            }
+        } catch (e) {
+            // Cross-origin embedding should not prevent archive preview fallback.
+        }
+        window.location.href = previewUrl;
+    }
     function chooseNode(event, treeId, treeNode) {
         if (!treeNode.isParent) {
             var path = '${baseUrl}'+treeNode.id+"?kkCompressfileKey="+'${fileTree}'+"&kkCompressfilepath="+encodeURIComponent(treeNode.id)+"&fullfilename="+encodeURIComponent(treeNode.name);
+           var previewUrl = "${baseUrl}onlinePreview?url=" + encodeURIComponent(Base64.encode(path));
            if (isNotEmpty(keyword)){
-             location.href = "${baseUrl}onlinePreview?url=" + encodeURIComponent(Base64.encode(path))+"&watermarkTxt="+keyword;
-           }else{
-             location.href = "${baseUrl}onlinePreview?url=" + encodeURIComponent(Base64.encode(path));}
+             previewUrl = previewUrl + "&watermarkTxt=" + keyword;
+           }
+           redirectPreview(previewUrl);
          
         }
     }
