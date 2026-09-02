@@ -66,7 +66,9 @@
 </div>
 <div id="luckysheet" style="margin:0px;padding:0px;position:absolute;width:100%;left: 0px;top: 20px;bottom: 0px;outline: none;"></div>
 
+<script src="js/jszip.min.js"></script>
 <script src="xlsx/luckyexcel.umd.js"></script>
+<script src="xlsx/luckysheet-enhance.js?v=10"></script>
 <script>
     function removePreviewDirectParam(url) {
         try {
@@ -108,36 +110,61 @@
                 alert("读取excel文件内容失败!");
                 return;
             }
-            mask.style.display = "none";
-            window.luckysheet.destroy();
-            window.luckysheet.create({
-                container: 'luckysheet', //luckysheet is the container id
-                lang: "zh",
-                showtoolbarConfig:{
-                    image: true,
-                    print: true, //关闭打印按钮  启用也不能用 等以后看情况而定
-                    exportXlsx: true, //关闭导出按钮  启用也不能用  等以后看情况而定
-                },
-                allowCopy: true, // 是否允许拷贝
-                showtoolbar: true, // 是否显示工具栏
-                showinfobar: false, // 是否显示顶部信息栏
-                // myFolderUrl: "/",//作用：左上角<返回按钮的链接
-                showsheetbar: true, // 是否显示底部sheet页按钮
-                showstatisticBar: true, // 是否显示底部计数栏
-                sheetBottomConfig: true, // sheet页下方的添加行按钮和回到顶部按钮配置
-                allowEdit: true, // 是否允许前台编辑
-                enableAddRow: false, // 允许增加行
-                enableAddCol: false, // 允许增加列
-                userInfo: false, // 右上角的用户信息展示样式
-                showRowBar: true, // 是否显示行号区域
-                showColumnBar: false, // 是否显示列号区域
-                sheetFormulaBar: false, // 是否显示公式栏
-                enableAddBackTop: true,//返回头部按钮
-                forceCalculation: false, //下面是导出插件 默认关闭
-                        data: exportJson.sheets,
-                        title: exportJson.info.name,
-                        userInfo: exportJson.info.name.creator,
-            });
+            function createLuckysheet() {
+                mask.style.display = "none";
+                if (window.kkLuckysheetEnhance && typeof window.kkLuckysheetEnhance.afterCreate === "function") {
+                    try {
+                        window.kkLuckysheetEnhance.afterCreate();
+                    } catch (error) {
+                        console.warn("初始化Luckysheet增强事件失败", error);
+                    }
+                }
+                window.luckysheet.destroy();
+                window.luckysheet.create({
+                    container: 'luckysheet', //luckysheet is the container id
+                    lang: "zh",
+                    showtoolbarConfig:{
+                        image: true,
+                        print: true, //关闭打印按钮  启用也不能用 等以后看情况而定
+                        exportXlsx: true, //关闭导出按钮  启用也不能用  等以后看情况而定
+                    },
+                    allowCopy: true, // 是否允许拷贝
+                    showtoolbar: true, // 是否显示工具栏
+                    showinfobar: false, // 是否显示顶部信息栏
+                    // myFolderUrl: "/",//作用：左上角<返回按钮的链接
+                    showsheetbar: true, // 是否显示底部sheet页按钮
+                    showstatisticBar: true, // 是否显示底部计数栏
+                    sheetBottomConfig: true, // sheet页下方的添加行按钮和回到顶部按钮配置
+                    allowEdit: true, // 是否允许前台编辑
+                    enableAddRow: false, // 允许增加行
+                    enableAddCol: false, // 允许增加列
+                    userInfo: false, // 右上角的用户信息展示样式
+                    showRowBar: true, // 是否显示行号区域
+                    showColumnBar: false, // 是否显示列号区域
+                    sheetFormulaBar: false, // 是否显示公式栏
+                    enableAddBackTop: true,//返回头部按钮
+                    forceCalculation: false, //下面是导出插件 默认关闭
+                    loading: {
+                        image: "image://xlsx/css/loading.gif",
+                    },
+                    data: exportJson.sheets,
+                    title: exportJson.info.name,
+                    userInfo: exportJson.info.name.creator,
+                });
+            }
+            function createLuckysheetByDefault(error) {
+                console.warn("增强Luckysheet预览失败，已回退默认预览", error);
+                createLuckysheet();
+            }
+            if (window.kkLuckysheetEnhance && typeof window.kkLuckysheetEnhance.enhanceWorkbook === "function") {
+                try {
+                    Promise.resolve(window.kkLuckysheetEnhance.enhanceWorkbook(exportJson, value)).then(createLuckysheet, createLuckysheetByDefault);
+                } catch (error) {
+                    createLuckysheetByDefault(error);
+                }
+            } else {
+                createLuckysheet();
+            }
         }, 1000);
     }
     loadText();
