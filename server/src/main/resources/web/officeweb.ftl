@@ -68,7 +68,7 @@
 
 <script src="js/jszip.min.js"></script>
 <script src="xlsx/luckyexcel.umd.js"></script>
-<script src="xlsx/luckysheet-enhance.js?v=10"></script>
+<script src="xlsx/luckysheet-enhance.js?v=12"></script>
 <script>
     function removePreviewDirectParam(url) {
         try {
@@ -110,7 +110,8 @@
                 alert("读取excel文件内容失败!");
                 return;
             }
-            function createLuckysheet() {
+            function createLuckysheet(previewJson) {
+                previewJson = previewJson && previewJson.sheets ? previewJson : exportJson;
                 mask.style.display = "none";
                 if (window.kkLuckysheetEnhance && typeof window.kkLuckysheetEnhance.afterCreate === "function") {
                     try {
@@ -147,9 +148,9 @@
                     loading: {
                         image: "image://xlsx/css/loading.gif",
                     },
-                    data: exportJson.sheets,
-                    title: exportJson.info.name,
-                    userInfo: exportJson.info.name.creator,
+                    data: previewJson.sheets,
+                    title: previewJson.info.name,
+                    userInfo: previewJson.info.name.creator,
                 });
             }
             function createLuckysheetByDefault(error) {
@@ -158,7 +159,14 @@
             }
             if (window.kkLuckysheetEnhance && typeof window.kkLuckysheetEnhance.enhanceWorkbook === "function") {
                 try {
-                    Promise.resolve(window.kkLuckysheetEnhance.enhanceWorkbook(exportJson, value)).then(createLuckysheet, createLuckysheetByDefault);
+                    var enhancedJson = JSON.parse(luckysheetfile);
+                    Promise.resolve(window.kkLuckysheetEnhance.enhanceWorkbook(enhancedJson, value)).then(function (result) {
+                        try {
+                            createLuckysheet(result);
+                        } catch (error) {
+                            createLuckysheetByDefault(error);
+                        }
+                    }, createLuckysheetByDefault);
                 } catch (error) {
                     createLuckysheetByDefault(error);
                 }
