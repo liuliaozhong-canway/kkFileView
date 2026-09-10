@@ -3,6 +3,7 @@
 
     var DAY_MS = 24 * 60 * 60 * 1000;
     var EXCEL_EPOCH_1900 = Date.UTC(1899, 11, 30);
+    var EMU_PER_PIXEL = 9525;
     var DEFAULT_DATE_FORMAT = "yyyy\"年\"m\"月\"d\"日\"";
     var DISPIMG_REG = /(?:_xlfn\.)?DISPIMG\s*\(\s*"([^"]+)"/i;
 
@@ -187,7 +188,11 @@
         if (!text) {
             return null;
         }
-        return new DOMParser().parseFromString(text, "application/xml");
+        var xml = new DOMParser().parseFromString(text, "application/xml");
+        if (xml.getElementsByTagName("parsererror").length) {
+            throw new Error("invalid xlsx xml");
+        }
+        return xml;
     }
 
     function getAttrBySuffix(node, suffix) {
@@ -271,6 +276,197 @@
         return path;
     }
 
+    function resolvePartPath(basePath, target) {
+        if (!target) {
+            return "";
+        }
+        var normalizedTarget = target.replace(/\\/g, "/");
+        if (normalizedTarget.charAt(0) === "/") {
+            return normalizedTarget.replace(/^\/+/, "");
+        }
+        var parts = basePath.replace(/\\/g, "/").split("/");
+        parts.pop();
+        var targetParts = normalizedTarget.split("/");
+        for (var i = 0; i < targetParts.length; i++) {
+            var part = targetParts[i];
+            if (!part || part === ".") {
+                continue;
+            }
+            if (part === "..") {
+                parts.pop();
+            } else {
+                parts.push(part);
+            }
+        }
+        return parts.join("/");
+    }
+
+    function getRelationshipsPath(partPath) {
+        var slashIndex = partPath.lastIndexOf("/");
+        var folder = slashIndex > -1 ? partPath.substring(0, slashIndex + 1) : "";
+        var fileName = slashIndex > -1 ? partPath.substring(slashIndex + 1) : partPath;
+        return folder + "_rels/" + fileName + ".rels";
+    }
+
+    function getNodesByLocalName(root, localName) {
+        var result = [];
+        if (!root) {
+            return result;
+        }
+        var nodes = root.getElementsByTagName("*");
+        for (var i = 0; i < nodes.length; i++) {
+            if (nodes[i].localName === localName) {
+                result.push(nodes[i]);
+            }
+        }
+        return result;
+    }
+
+    function getDirectChild(node, localName) {
+        if (!node) {
+            return null;
+        }
+        for (var i = 0; i < node.childNodes.length; i++) {
+            var child = node.childNodes[i];
+            if (child.nodeType === 1 && child.localName === localName) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    function getChildNumber(node, localName) {
+        var child = getDirectChild(node, localName);
+        return child ? Number(child.textContent || 0) : 0;
+    }
+
+    function parseMarker(node) {
+        if (!node) {
+            return null;
+        }
+        return {
+            col: getChildNumber(node, "col"),
+            row: getChildNumber(node, "row"),
+            colOff: getChildNumber(node, "colOff"),
+            rowOff: getChildNumber(node, "rowOff")
+        };
+    }
+
+    function parseDrawingAnchors(xmlText) {
+        var xml = parseXml(xmlText);
+        var result = [];
+        if (!xml || !xml.documentElement) {
+            return result;
+        }
+        for (var i = 0; i < xml.documentElement.childNodes.length; i++) {
+            var anchorNode = xml.documentElement.childNodes[i];
+            // LuckyExcel already handles twoCellAnchor; only supplement its missing oneCellAnchor support.
+            if (anchorNode.nodeType !== 1 || anchorNode.localName !== "oneCellAnchor") {
+                continue;
+            }
+            var blips = getNodesByLocalName(anchorNode, "blip");
+            var relationId = blips.length ? getAttrBySuffix(blips[0], "embed") : "";
+            var from = parseMarker(getDirectChild(anchorNode, "from"));
+            if (!relationId || !from) {
+                continue;
+            }
+            var ext = getDirectChild(anchorNode, "ext");
+            result.push({
+                relationId: relationId,
+                anchorType: anchorNode.localName,
+                editAs: anchorNode.getAttribute("editAs") || "",
+                from: from,
+                width: ext ? Number(ext.getAttribute("cx") || 0) / EMU_PER_PIXEL : 0,
+                height: ext ? Number(ext.getAttribute("cy") || 0) / EMU_PER_PIXEL : 0
+            });
+        }
+        return result;
+    }
+
+    function parseWorkbookSheetParts(workbookXmlText, relationshipsXmlText) {
+        var xml = parseXml(workbookXmlText);
+        var relationships = parseRelationships(relationshipsXmlText);
+        var result = [];
+        var sheets = getNodesByLocalName(xml, "sheet");
+        for (var i = 0; i < sheets.length; i++) {
+            var relationId = getAttrBySuffix(sheets[i], "id");
+            var target = relationships[relationId];
+            if (target) {
+                result.push({
+                    index: i,
+                    path: resolvePartPath("xl/workbook.xml", target)
+                });
+            }
+        }
+        return result;
+    }
+
+    function loadDrawingImages(zip) {
+        var imagePromisesByPath = {};
+        function loadImage(imagePath) {
+            if (!imagePromisesByPath[imagePath]) {
+                imagePromisesByPath[imagePath] = buildDataUrl(zip, imagePath);
+            }
+            return imagePromisesByPath[imagePath];
+        }
+        return Promise.all([
+            getXml(zip, ["xl/workbook.xml"]),
+            getXml(zip, ["xl/_rels/workbook.xml.rels"])
+        ]).then(function (xmls) {
+            var sheetParts = parseWorkbookSheetParts(xmls[0], xmls[1]);
+            var sheetPromises = [];
+            var drawings = [];
+            for (var i = 0; i < sheetParts.length; i++) {
+                (function (sheetPart) {
+                    sheetPromises.push(Promise.all([
+                        getXml(zip, [sheetPart.path]),
+                        getXml(zip, [getRelationshipsPath(sheetPart.path)])
+                    ]).then(function (sheetXmls) {
+                        var worksheetXml = parseXml(sheetXmls[0]);
+                        var worksheetRelationships = parseRelationships(sheetXmls[1]);
+                        var drawingNodes = getNodesByLocalName(worksheetXml, "drawing");
+                        var drawingPromises = [];
+                        for (var j = 0; j < drawingNodes.length; j++) {
+                            var relationId = getAttrBySuffix(drawingNodes[j], "id");
+                            var drawingTarget = worksheetRelationships[relationId];
+                            if (!drawingTarget) {
+                                continue;
+                            }
+                            (function (drawingPath) {
+                                drawingPromises.push(Promise.all([
+                                    getXml(zip, [drawingPath]),
+                                    getXml(zip, [getRelationshipsPath(drawingPath)])
+                                ]).then(function (drawingXmls) {
+                                    var anchors = parseDrawingAnchors(drawingXmls[0]);
+                                    var drawingRelationships = parseRelationships(drawingXmls[1]);
+                                    var imagePromises = [];
+                                    for (var k = 0; k < anchors.length; k++) {
+                                        (function (anchor) {
+                                            var imageTarget = drawingRelationships[anchor.relationId];
+                                            var imagePath = resolvePartPath(drawingPath, imageTarget);
+                                            imagePromises.push(loadImage(imagePath).then(function (src) {
+                                                if (src) {
+                                                    anchor.src = src;
+                                                    anchor.sheetIndex = sheetPart.index;
+                                                    drawings.push(anchor);
+                                                }
+                                            }));
+                                        })(anchors[k]);
+                                    }
+                                    return Promise.all(imagePromises);
+                                }));
+                            })(resolvePartPath(sheetPart.path, drawingTarget));
+                        }
+                        return Promise.all(drawingPromises);
+                    }));
+                })(sheetParts[i]);
+            }
+            return Promise.all(sheetPromises).then(function () {
+                return drawings;
+            });
+        });
+    }
+
     function getMimeType(path) {
         var lower = path.toLowerCase();
         if (lower.lastIndexOf(".jpg") === lower.length - 4 || lower.lastIndexOf(".jpeg") === lower.length - 5) {
@@ -302,11 +498,10 @@
         });
     }
 
-    function loadWpsCellImages(fileUrl) {
+    function loadWorkbookImages(fileUrl, includeWpsCellImages) {
         if (!window.JSZip || !fileUrl) {
-            return Promise.resolve({});
+            return Promise.resolve({ cellImages: {}, drawings: [] });
         }
-        // WPS stores DISPIMG resources in workbook-level cellimages relationships.
         return fetch(fileUrl, { credentials: "same-origin" })
             .then(function (response) {
                 if (!response.ok) {
@@ -318,7 +513,7 @@
                 return window.JSZip.loadAsync(buffer);
             })
             .then(function (zip) {
-                return Promise.all([
+                var cellImagePromise = includeWpsCellImages ? Promise.all([
                     getXml(zip, ["xl/cellimages.xml", "xl/cellImages.xml"]),
                     getXml(zip, ["xl/_rels/cellimages.xml.rels", "xl/_rels/cellImages.xml.rels"])
                 ]).then(function (xmls) {
@@ -342,10 +537,16 @@
                     return Promise.all(imagePromises).then(function () {
                         return images;
                     });
+                }) : Promise.resolve({});
+                return Promise.all([cellImagePromise, loadDrawingImages(zip)]).then(function (images) {
+                    return {
+                        cellImages: images[0],
+                        drawings: images[1]
+                    };
                 });
             })["catch"](function (error) {
-                console.warn("解析WPS单元格图片失败", error);
-                return {};
+                console.warn("解析Excel图片失败", error);
+                throw error;
             });
     }
 
@@ -386,6 +587,84 @@
         };
     }
 
+    function getMarkerPoint(sheet, marker) {
+        var rect = getCellRect(sheet, marker.row, marker.col);
+        return {
+            left: rect.left + marker.colOff / EMU_PER_PIXEL,
+            top: rect.top + marker.rowOff / EMU_PER_PIXEL
+        };
+    }
+
+    function createImageConfig(src, rect, type) {
+        return {
+            type: String(type),
+            src: src,
+            originWidth: rect.width,
+            originHeight: rect.height,
+            "default": {
+                left: rect.left,
+                top: rect.top,
+                width: rect.width,
+                height: rect.height
+            },
+            crop: {
+                width: rect.width,
+                height: rect.height,
+                offsetLeft: 0,
+                offsetTop: 0
+            },
+            isFixedPos: false,
+            fixedLeft: 0,
+            fixedTop: 0,
+            border: {
+                width: 0,
+                radius: 0,
+                style: "none",
+                color: "#000"
+            }
+        };
+    }
+
+    function getDrawingRect(sheet, drawing) {
+        var start = getMarkerPoint(sheet, drawing.from);
+        if (!(drawing.width > 0) || !(drawing.height > 0)) {
+            return null;
+        }
+        return {
+            left: start.left,
+            top: start.top,
+            width: drawing.width,
+            height: drawing.height
+        };
+    }
+
+    function getDrawingImageType(drawing) {
+        if (drawing.editAs === "absolute") {
+            return "3";
+        }
+        return "2";
+    }
+
+    function addDrawingImages(exportJson, drawings) {
+        var sheets = exportJson && exportJson.sheets ? exportJson.sheets : [];
+        for (var i = 0; i < drawings.length; i++) {
+            var drawing = drawings[i];
+            var sheet = sheets[drawing.sheetIndex];
+            if (!sheet) {
+                continue;
+            }
+            var rect = getDrawingRect(sheet, drawing);
+            if (!rect) {
+                continue;
+            }
+            sheet.images = sheet.images || {};
+            var imageKey = "ooxml_drawing_image_" + drawing.sheetIndex + "_" + i;
+            if (!sheet.images[imageKey]) {
+                sheet.images[imageKey] = createImageConfig(drawing.src, rect, getDrawingImageType(drawing));
+            }
+        }
+    }
+
     function addWpsCellImages(exportJson, imageMap) {
         var sheets = exportJson && exportJson.sheets ? exportJson.sheets : [];
         for (var i = 0; i < sheets.length; i++) {
@@ -401,33 +680,7 @@
                 }
                 var rect = getCellRect(sheet, Number(cell.r || 0), Number(cell.c || 0));
                 var imageKey = "wps_cell_image_" + imageId;
-                sheet.images[imageKey] = {
-                    type: "3",
-                    src: src,
-                    originWidth: rect.width,
-                    originHeight: rect.height,
-                    "default": {
-                        left: rect.left,
-                        top: rect.top,
-                        width: rect.width,
-                        height: rect.height
-                    },
-                    crop: {
-                        width: rect.width,
-                        height: rect.height,
-                        offsetLeft: 0,
-                        offsetTop: 0
-                    },
-                    isFixedPos: false,
-                    fixedLeft: 0,
-                    fixedTop: 0,
-                    border: {
-                        width: 0,
-                        radius: 0,
-                        style: "none",
-                        color: "#000"
-                    }
-                };
+                sheet.images[imageKey] = createImageConfig(src, rect, "3");
                 if (cell.v) {
                     delete cell.v.f;
                     cell.v.v = "";
@@ -439,10 +692,9 @@
 
     function enhanceWorkbook(exportJson, fileUrl) {
         normalizeWorkbook(exportJson);
-        if (!hasDispImg(exportJson)) {
-            return Promise.resolve(exportJson);
-        }
-        return loadWpsCellImages(fileUrl).then(function (imageMap) {
+        var includeWpsCellImages = hasDispImg(exportJson);
+        return loadWorkbookImages(fileUrl, includeWpsCellImages).then(function (images) {
+            var imageMap = images.cellImages;
             var hasImage = false;
             for (var imageId in imageMap) {
                 if (Object.prototype.hasOwnProperty.call(imageMap, imageId)) {
@@ -450,10 +702,11 @@
                     break;
                 }
             }
-            if (!hasImage) {
+            if (includeWpsCellImages && !hasImage) {
                 console.warn("未找到WPS单元格图片资源");
             }
             addWpsCellImages(exportJson, imageMap);
+            addDrawingImages(exportJson, images.drawings);
             return exportJson;
         });
     }
